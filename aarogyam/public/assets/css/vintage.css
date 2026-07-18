@@ -369,3 +369,42 @@ table.classic tr:hover td{background:rgba(255,255,255,.4)}
 .svc-picker input:checked + span{color:var(--saffron-dark);font-weight:600}
 .svc-picker label:has(input:checked){background:#f5e6bd;border-color:var(--saffron-dark);box-shadow:inset 0 0 0 2px rgba(196,118,22,.35)}
 .svc-picker .p{margin-left:auto;color:var(--maroon);font-family:'Cinzel',serif;font-size:.9rem}
+
+/* ================= Invoice / Bill ================= */
+.invoice{
+  background:var(--paper);border:1px solid var(--gold);
+  box-shadow:var(--shadow), inset 0 0 0 8px var(--paper), inset 0 0 0 9px rgba(181,138,60,.35);
+  padding:40px;max-width:820px;margin:20px auto;position:relative;
+}
+.invoice::before{
+  content:"KESAV AAROGYAM";position:absolute;inset:0;font-family:'Cinzel',serif;
+  font-size:8rem;color:var(--gold);opacity:.05;display:grid;place-items:center;
+  transform:rotate(-20deg);pointer-events:none;letter-spacing:.2em;
+}
+.invoice-head{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:16px;border-bottom:2px double var(--gold);margin-bottom:20px;flex-wrap:wrap;gap:16px}
+.invoice-head .co{font-family:'Cinzel',serif;font-size:1.4rem;color:var(--saffron-dark)}
+.invoice-head .co small{display:block;color:var(--sepia);font-family:Georgia,serif;font-size:.85rem;line-height:1.5;margin-top:4px}
+.invoice-title{font-family:'Cinzel',serif;font-size:2.2rem;color:var(--maroon);letter-spacing:.1em}
+.invoice-meta{text-align:right;font-family:Georgia,serif}
+.invoice-parties{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:20px}
+@media (max-width:700px){.invoice-parties{grid-template-columns:1fr}}
+.invoice-parties h4{color:var(--sepia);font-family:'Cinzel',serif;letter-spacing:.1em;font-size:.75rem;text-transform:uppercase;border-bottom:1px solid rgba(181,138,60,.4);padding-bottom:4px;margin-bottom:8px}
+table.invoice-items{width:100%;border-collapse:collapse;margin:20px 0}
+table.invoice-items th, table.invoice-items td{padding:12px 14px;border-bottom:1px solid rgba(181,138,60,.35);text-align:left}
+table.invoice-items th{background:#f5e6bd;font-family:'Cinzel',serif;letter-spacing:.08em;font-size:.78rem;text-transform:uppercase}
+table.invoice-items td.num{text-align:right;font-family:Georgia,serif}
+.invoice-summary{margin-left:auto;max-width:340px;margin-top:14px}
+.invoice-summary .r{display:flex;justify-content:space-between;padding:6px 0}
+.invoice-summary .r.total{font-family:'Cinzel',serif;font-size:1.2rem;color:var(--maroon);border-top:2px double var(--gold);padding-top:10px;margin-top:8px}
+.invoice-terms{margin-top:24px;padding-top:16px;border-top:1px dashed rgba(181,138,60,.4);color:var(--sepia);font-size:.9rem}
+.stamp{display:inline-block;padding:6px 20px;border:3px double;transform:rotate(-8deg);font-family:'Cinzel',serif;font-weight:700;letter-spacing:.15em}
+.stamp.paid{color:var(--forest-dark);border-color:var(--forest-dark)}
+.stamp.unpaid{color:var(--maroon);border-color:var(--maroon)}
+.print-only{display:none}
+@media print {
+  body{background:#fff !important;color:#000 !important}
+  body::before, .site-header, .site-footer, .top-ribbon, .whatsapp-fab, .no-print{display:none !important}
+  .invoice{border:1px solid #333;box-shadow:none;margin:0;max-width:none}
+  .invoice::before{opacity:.03}
+  .print-only{display:block}
+}

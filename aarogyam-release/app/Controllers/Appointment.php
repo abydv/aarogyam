@@ -111,6 +111,37 @@ class Appointment extends BaseController
         $asm = new AppointmentServiceModel();
         foreach ($services as $s) $asm->insert(['appointment_id'=>$id, 'service_id'=>$s['id'], 'price'=>$s['price']]);
 
+        // Auto-generate bill / invoice
+        if (setting('invoice.enabled','1') === '1') {
+            $bm = new \App\Models\BillModel();
+            $items = array_map(fn($s) => [
+                'name'  => $s['title_en'],
+                'qty'   => 1,
+                'price' => (float) $s['price'],
+                'amount'=> (float) $s['price'],
+            ], $services);
+            $bm->insert([
+                'appointment_id' => $id,
+                'user_id' => session()->get('user_id'),
+                'invoice_number' => $bm->nextNumber(),
+                'issued_date' => date('Y-m-d'),
+                'bill_to_name'    => $data['name'],
+                'bill_to_email'   => $data['email'],
+                'bill_to_phone'   => $data['phone'],
+                'bill_to_address' => '',
+                'items_json' => json_encode($items),
+                'subtotal' => $subtotal,
+                'discount' => $discount,
+                'coupon_code' => $couponCode ?: null,
+                'tax_percent' => $taxPercent,
+                'tax_amount' => $tax,
+                'total' => $total,
+                'notes' => 'Booked on ' . date('d M Y H:i'),
+                'terms' => setting('invoice.terms',''),
+                'status' => 'unpaid',
+            ]);
+        }
+
         // If coupon applied — increment usage
         if ($couponCode) {
             $db = \Config\Database::connect();
@@ -142,14 +173,26 @@ class Appointment extends BaseController
             ->select('aps.*, s.title_en, s.title_hi, s.slug')
             ->join('services s','s.id = aps.service_id','left')
             ->where('aps.appointment_id',$id)->get()->getResultArray();
+        $bill = $db->table('bills')->where('appointment_id',$id)->get()->getRowArray();
         return view('appointment/success', [
             'seo_title' => 'Booking Confirmed #'.$id,
             'appointment' => $appt,
             'services' => $services,
+            'bill' => $bill,
             'razorpay_key' => env('razorpay.keyId'),
             'require_payment' => (bool)(int) setting('booking.require_payment','1'),
             'terms' => setting_lang('booking.terms'),
+            'gateways' => $this->availableGateways(),
         ]);
+    }
+
+    private function availableGateways(): array
+    {
+        $out = [];
+        if (setting('payment.razorpay.enabled','1') === '1') $out[] = 'razorpay';
+        if (setting('payment.phonepe.enabled','0') === '1') $out[] = 'phonepe';
+        if (empty($out)) $out = ['razorpay'];
+        return $out;
     }
 
     public function cancel(int $id)

@@ -13,7 +13,8 @@
         <span class="card-corner c-bl"></span><span class="card-corner c-br"></span>
         <h3 style="text-transform:capitalize;color:var(--saffron-dark)"><i class="fa-solid fa-<?= [
           'site'=>'building','homepage'=>'house','contact'=>'phone','social'=>'share-nodes',
-          'seo'=>'magnifying-glass-chart','booking'=>'calendar','footer'=>'shoe-prints','general'=>'gear',
+          'seo'=>'magnifying-glass-chart','booking'=>'calendar','footer'=>'shoe-prints',
+          'payment'=>'credit-card','invoice'=>'file-invoice-dollar','general'=>'gear',
         ][$section] ?? 'gear' ?>"></i> <?= esc($section) ?></h3>
         <?php foreach ($rows as $r): ?>
           <div class="form-group">

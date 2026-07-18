@@ -23,7 +23,15 @@ class Auth extends BaseController
             'user_email' => $user['email'],
             'role' => $user['role'],
         ]);
-        $redirect = session()->get('redirect_url') ?: ($user['role']==='admin' ? '/admin' : '/dashboard');
+        $redirect = session()->get('redirect_url');
+        if (!$redirect) {
+            $redirect = match ($user['role']) {
+                'admin'        => '/admin',
+                'editor'       => '/admin/blogs',
+                'receptionist' => '/admin/appointments',
+                default        => '/dashboard',
+            };
+        }
         session()->remove('redirect_url');
         return redirect()->to($redirect)->with('success', lang('App.msg.loggedIn'));
     }

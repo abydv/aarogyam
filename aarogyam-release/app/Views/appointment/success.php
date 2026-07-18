@@ -29,15 +29,32 @@
         <tr><td><strong>Payment:</strong></td><td><span class="badge <?= esc($appointment['payment_status']) ?>"><?= esc($appointment['payment_status']) ?></span></td></tr>
       </table>
 
+      <?php if ($bill): ?>
+        <p class="text-center mt-3">
+          <a href="<?= site_url('bill/'.$bill['id']) ?>" class="btn btn-outline"><i class="fa-solid fa-file-invoice"></i> View Invoice <?= esc($bill['invoice_number']) ?></a>
+        </p>
+      <?php endif; ?>
+
       <div id="payStatus"></div>
       <?php if ($require_payment && $appointment['payment_status'] !== 'paid'): ?>
-        <button class="btn btn-block mt-3" onclick="launchRazorpay(<?= (int)$appointment['id'] ?>)">
+        <?php if (count($gateways) > 1): ?>
+          <div class="mt-3">
+            <label style="font-family:'Cinzel',serif;letter-spacing:.08em;font-size:.85rem;color:var(--sepia)">CHOOSE PAYMENT METHOD</label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+              <?php foreach ($gateways as $g): ?>
+                <label class="pill" style="cursor:pointer;padding:12px 20px;font-size:1rem">
+                  <input type="radio" name="gateway" value="<?= esc($g) ?>" <?= $g===$gateways[0]?'checked':'' ?>>
+                  <?= $g==='razorpay' ? '<i class="fa-solid fa-credit-card"></i> Razorpay (Cards / UPI / Netbanking)' : '<i class="fa-solid fa-mobile-screen"></i> PhonePe' ?>
+                </label>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        <?php endif; ?>
+        <button class="btn btn-block mt-3" onclick="launchPay(<?= (int)$appointment['id'] ?>)">
           <i class="fa-solid fa-lock"></i> <?= esc(lang('App.form.pay')) ?> — <?= money($appointment['amount']) ?>
         </button>
-        <p class="text-center italic mt-2" style="font-size:.85rem">Secure payment via Razorpay · UPI, Cards, Netbanking, Wallets</p>
-      <?php elseif (!$require_payment): ?>
-        <div class="flash mt-3">Please arrive 10 minutes early. Payment will be collected at the centre.</div>
-      <?php else: ?>
+        <p class="text-center italic mt-2" style="font-size:.85rem"><i class="fa-solid fa-shield-halved"></i> Secure online payment · <strong>Cash on arrival not accepted</strong></p>
+      <?php elseif ($appointment['payment_status'] === 'paid'): ?>
         <div class="flash success mt-3">✓ Payment received. Your appointment is confirmed.</div>
       <?php endif; ?>
 
@@ -47,7 +64,7 @@
         </div>
       <?php endif; ?>
 
-      <a href="<?= site_url('dashboard/appointments') ?>" class="btn btn-outline btn-block mt-2">Go to My Appointments</a>
+      <a href="<?= site_url('dashboard/appointments') ?>" class="btn btn-outline btn-block mt-2">My Appointments</a>
     </div>
   </div>
 </section>
@@ -56,7 +73,48 @@
 <?= $this->section('scripts') ?>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
-  window.PAY_CREATE_URL = '<?= site_url('payment/create') ?>';
-  window.PAY_VERIFY_URL = '<?= site_url('payment/verify') ?>';
+window.PAY_CREATE_URL = '<?= site_url('payment/create') ?>';
+window.PAY_VERIFY_URL = '<?= site_url('payment/verify') ?>';
+function launchPay(apptId){
+  const gw = document.querySelector('input[name="gateway"]:checked')?.value || '<?= esc($gateways[0] ?? 'razorpay') ?>';
+  const fd = new FormData();
+  fd.append('appointment_id', apptId);
+  fd.append('gateway', gw);
+  fetch(window.PAY_CREATE_URL, {method:'POST', body:fd})
+    .then(r=>r.json())
+    .then(data=>{
+      if (data.error) { alert('Error: '+data.error); return; }
+      if (data.gateway === 'razorpay') {
+        const options = {
+          key: data.key, amount: data.amount, currency: data.currency,
+          name: data.name, description: data.description, order_id: data.order_id,
+          prefill: data.prefill, theme:{color:'#a25a08'},
+          handler: function(resp){
+            const f = new FormData();
+            f.append('razorpay_order_id', resp.razorpay_order_id);
+            f.append('razorpay_payment_id', resp.razorpay_payment_id);
+            f.append('razorpay_signature', resp.razorpay_signature);
+            f.append('appointment_id', apptId);
+            fetch(window.PAY_VERIFY_URL, {method:'POST', body:f})
+              .then(r=>r.json())
+              .then(res=>{
+                if (res.status==='ok'){
+                  document.getElementById('payStatus').innerHTML='<div class="flash success">Payment successful!</div>';
+                  setTimeout(()=>location.reload(), 1200);
+                } else alert('Verification failed: '+(res.error||'unknown'));
+              });
+          },
+        };
+        (new Razorpay(options)).open();
+      } else if (data.gateway === 'phonepe') {
+        if (data.redirect_url) {
+          window.location.href = data.redirect_url;
+        } else {
+          alert('PhonePe redirect URL missing');
+        }
+      }
+    })
+    .catch(e => alert('Error: '+e.message));
+}
 </script>
 <?= $this->endSection() ?>

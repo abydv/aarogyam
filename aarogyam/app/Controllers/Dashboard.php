@@ -57,6 +57,13 @@ class Dashboard extends BaseController
         return view('dashboard/history', ['title' => lang('App.dashboard.history'), 'items' => $rows]);
     }
 
+    public function bills()
+    {
+        $uid = session()->get('user_id');
+        $rows = (new \App\Models\BillModel())->where('user_id',$uid)->orderBy('id','DESC')->findAll();
+        return view('dashboard/bills', ['title'=>'My Invoices','items'=>$rows]);
+    }
+
     public function profile()
     {
         $uid = session()->get('user_id');
