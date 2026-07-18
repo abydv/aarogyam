@@ -31,10 +31,16 @@ class Dashboard extends BaseController
         $uid = session()->get('user_id');
         $db = \Config\Database::connect();
         $rows = $db->table('appointments a')
-            ->select('a.*, s.title_en as service_title_en, s.title_hi as service_title_hi, d.name as doctor_name')
-            ->join('services s','s.id = a.service_id','left')
+            ->select('a.*, d.name as doctor_name')
             ->join('doctors d','d.id = a.doctor_id','left')
             ->where('a.user_id',$uid)->orderBy('a.appointment_date','DESC')->get()->getResultArray();
+        // Attach services per appointment
+        foreach ($rows as &$r) {
+            $r['services'] = $db->table('appointment_services aps')
+                ->select('s.title_en, s.title_hi, aps.price')
+                ->join('services s','s.id = aps.service_id','left')
+                ->where('aps.appointment_id', $r['id'])->get()->getResultArray();
+        }
         return view('dashboard/appointments', ['title' => lang('App.dashboard.upcoming'), 'items' => $rows]);
     }
 

@@ -1,9 +1,12 @@
 <div class="top-ribbon">
   <div class="container">
     <div>
-      <i class="fa-solid fa-phone"></i> <?= esc(env('contact.phone','+91-9876543210')) ?>
+      <i class="fa-solid fa-phone"></i> <?= esc(setting('contact.phone','+91-9876543210')) ?>
       &nbsp;·&nbsp;
-      <i class="fa-solid fa-envelope"></i> <?= esc(env('contact.email','info@aarogyamnaturopathy.in')) ?>
+      <i class="fa-solid fa-envelope"></i> <?= esc(setting('contact.email','info@aarogyamnaturopathy.in')) ?>
+      <?php if (setting('social.facebook')): ?>&nbsp;·&nbsp;<a href="<?= esc(setting('social.facebook')) ?>" target="_blank"><i class="fa-brands fa-facebook"></i></a><?php endif; ?>
+      <?php if (setting('social.instagram_url')): ?>&nbsp;<a href="<?= esc(setting('social.instagram_url')) ?>" target="_blank"><i class="fa-brands fa-instagram"></i></a><?php endif; ?>
+      <?php if (setting('social.youtube')): ?>&nbsp;<a href="<?= esc(setting('social.youtube')) ?>" target="_blank"><i class="fa-brands fa-youtube"></i></a><?php endif; ?>
     </div>
     <div>
       <?php $l = site_lang(); ?>

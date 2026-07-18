@@ -6,6 +6,10 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
+// SEO
+$routes->get('robots.txt', 'Seo::robots');
+$routes->get('sitemap.xml', 'Seo::sitemap');
+
 // Public site
 $routes->get('/', 'Home::index');
 $routes->get('about', 'Home::about');
@@ -20,7 +24,6 @@ $routes->get('testimonials', 'Home::testimonials');
 $routes->get('contact', 'Contact::index');
 $routes->post('contact', 'Contact::submit');
 
-// Language switch
 $routes->get('lang/(:segment)', 'Home::switchLang/$1');
 
 // Auth
@@ -44,10 +47,12 @@ $routes->group('dashboard', ['filter' => 'auth'], static function ($routes) {
 // Appointment booking
 $routes->get('book-appointment', 'Appointment::book');
 $routes->post('book-appointment', 'Appointment::submit', ['filter' => 'auth']);
+$routes->post('appointment/coupon', 'Appointment::checkCoupon');
+$routes->post('appointment/slots', 'Appointment::slots');
 $routes->get('appointment/success/(:num)', 'Appointment::success/$1', ['filter' => 'auth']);
 $routes->get('appointment/cancel/(:num)', 'Appointment::cancel/$1', ['filter' => 'auth']);
 
-// Razorpay payment
+// Razorpay
 $routes->post('payment/create', 'Payment::create', ['filter' => 'auth']);
 $routes->post('payment/verify', 'Payment::verify', ['filter' => 'auth']);
 
@@ -84,6 +89,31 @@ $routes->group('admin', ['filter' => 'admin', 'namespace' => 'App\Controllers\Ad
     $routes->get('testimonials/new', 'Testimonials::create');
     $routes->post('testimonials/new', 'Testimonials::store');
     $routes->get('testimonials/delete/(:num)', 'Testimonials::delete/$1');
+
+    $routes->get('banners', 'Banners::index');
+    $routes->get('banners/new', 'Banners::create');
+    $routes->post('banners/new', 'Banners::store');
+    $routes->get('banners/edit/(:num)', 'Banners::edit/$1');
+    $routes->post('banners/edit/(:num)', 'Banners::update/$1');
+    $routes->get('banners/delete/(:num)', 'Banners::delete/$1');
+
+    $routes->get('coupons', 'Coupons::index');
+    $routes->get('coupons/new', 'Coupons::create');
+    $routes->post('coupons/new', 'Coupons::store');
+    $routes->get('coupons/edit/(:num)', 'Coupons::edit/$1');
+    $routes->post('coupons/edit/(:num)', 'Coupons::update/$1');
+    $routes->get('coupons/delete/(:num)', 'Coupons::delete/$1');
+
+    $routes->get('settings', 'Settings::index');
+    $routes->post('settings', 'Settings::save');
+
+    $routes->get('hours', 'Hours::index');
+    $routes->post('hours', 'Hours::save');
+    $routes->post('hours/holiday', 'Hours::addHoliday');
+    $routes->get('hours/holiday/delete/(:num)', 'Hours::deleteHoliday/$1');
+
+    $routes->get('payments', 'Payments::index');
+    $routes->get('reports', 'Reports::index');
 
     $routes->get('users', 'Users::index');
     $routes->get('contacts', 'Contacts::index');

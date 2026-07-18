@@ -9,9 +9,9 @@ class Blog extends BaseController
     {
         $blogs = (new BlogModel())->where('published',1)->orderBy('id','DESC')->paginate(6, 'blogs');
         return view('blog/index', [
-            'title' => lang('App.section.blog'),
-            'blogs' => $blogs,
-            'pager' => (new BlogModel())->pager,
+            'seo_title' => 'Journal · Ayurveda articles · '.setting('site.name'),
+            'seo_desc'  => 'Ayurvedic wellness articles, seasonal detox tips, and Panchkarma insights from the Kesav Aarogyam journal.',
+            'blogs' => $blogs, 'pager' => (new BlogModel())->pager,
         ]);
     }
 
@@ -20,6 +20,21 @@ class Blog extends BaseController
         $post = (new BlogModel())->where('slug', $slug)->first();
         if (! $post) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         $more = (new BlogModel())->where('id !=', $post['id'])->where('published',1)->orderBy('id','DESC')->findAll(3);
-        return view('blog/show', ['title' => tr_field($post,'title'), 'post' => $post, 'more' => $more]);
+        $schema = [
+            '@context'=>'https://schema.org','@type'=>'Article',
+            'headline'=>tr_field($post,'title'),
+            'author'=>['@type'=>'Person','name'=>$post['author']],
+            'datePublished'=>date('c', strtotime($post['created_at'])),
+            'dateModified'=>date('c', strtotime($post['updated_at'])),
+            'description'=>strip_tags(tr_field($post,'excerpt')),
+            'publisher'=>['@type'=>'Organization','name'=>setting('site.name')],
+        ];
+        return view('blog/show', [
+            'seo_title' => tr_field($post,'title').' · '.setting('site.name'),
+            'seo_desc'  => strip_tags(tr_field($post,'excerpt')),
+            'seo_type'  => 'article',
+            'seo_schema'=> $schema,
+            'post' => $post, 'more' => $more,
+        ]);
     }
 }

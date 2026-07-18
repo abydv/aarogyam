@@ -1,18 +1,22 @@
 <header class="site-header">
   <div class="container">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px">
-      <a href="<?= site_url('/') ?>" class="brand">
-        <div class="brand-mark">ॐ</div>
+      <a href="<?= site_url('/') ?>" class="brand" aria-label="<?= esc(setting('site.name','Kesav Aarogyam')) ?>">
+        <?php if (setting('site.logo')): ?>
+          <img src="<?= esc(asset_url(setting('site.logo'))) ?>" alt="<?= esc(setting('site.name')) ?>" style="width:64px;height:64px;border-radius:50%;border:3px solid var(--gold);padding:3px;background:var(--parchment)">
+        <?php else: ?>
+          <div class="brand-mark">ॐ</div>
+        <?php endif; ?>
         <div class="brand-text">
-          <div class="brand-name"><?= esc(lang('App.siteName')) ?></div>
-          <div class="brand-tag"><?= esc(lang('App.siteTagline')) ?></div>
+          <div class="brand-name"><?= esc(setting('site.name', lang('App.siteName'))) ?></div>
+          <div class="brand-tag"><?= esc(setting('site.tagline', lang('App.siteTagline'))) ?></div>
         </div>
       </a>
       <a href="<?= site_url('book-appointment') ?>" class="btn"><i class="fa-regular fa-calendar-check"></i> <?= esc(lang('App.hero.cta')) ?></a>
     </div>
     <nav class="nav-row">
       <div class="main-nav">
-        <a href="<?= site_url('/') ?>" class="<?= active_if('/')==='active' && trim(uri_string(),'/')==='' ? 'active' : '' ?>"><?= esc(lang('App.nav.home')) ?></a>
+        <a href="<?= site_url('/') ?>" class="<?= trim(uri_string(),'/')==='' ? 'active' : '' ?>"><?= esc(lang('App.nav.home')) ?></a>
         <a href="<?= site_url('about') ?>" class="<?= active_if('/about') ?>"><?= esc(lang('App.nav.about')) ?></a>
         <a href="<?= site_url('services') ?>" class="<?= active_if('/services') ?>"><?= esc(lang('App.nav.services')) ?></a>
         <a href="<?= site_url('doctors') ?>" class="<?= active_if('/doctors') ?>"><?= esc(lang('App.nav.doctors')) ?></a>

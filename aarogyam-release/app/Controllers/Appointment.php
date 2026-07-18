@@ -2,22 +2,50 @@
 namespace App\Controllers;
 
 use App\Models\AppointmentModel;
+use App\Models\AppointmentServiceModel;
 use App\Models\ServiceModel;
 use App\Models\DoctorModel;
+use App\Models\CouponModel;
+use App\Models\WorkingHourModel;
+use App\Models\HolidayModel;
 use Config\Services;
 
 class Appointment extends BaseController
 {
     public function book()
     {
-        $sm = new ServiceModel();
-        $dm = new DoctorModel();
+        if (! setting('booking.enabled','1')) {
+            return view('appointment/disabled', ['seo_title' => 'Booking Currently Closed']);
+        }
         return view('appointment/book', [
-            'title' => lang('App.nav.book'),
-            'services' => $sm->where('is_active',1)->findAll(),
-            'doctors' => $dm->where('is_active',1)->findAll(),
+            'seo_title' => lang('App.nav.book') . ' · ' . setting('site.name'),
+            'seo_desc' => 'Book your Panchkarma or naturopathy consultation online at Kesav Aarogyam.',
+            'services' => (new ServiceModel())->where('is_active',1)->findAll(),
+            'doctors'  => (new DoctorModel())->where('is_active',1)->findAll(),
             'prefill_service' => (int) $this->request->getGet('service'),
+            'advance_days' => (int) setting('booking.advance_days','60'),
+            'min_notice_hours' => (int) setting('booking.min_notice_hours','2'),
+            'consultation_fee' => (float) setting('booking.consultation_fee','500'),
+            'tax_percent' => (float) setting('booking.tax_percent','0'),
         ]);
+    }
+
+    public function slots()
+    {
+        $date = (string) $this->request->getPost('date');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) return $this->response->setJSON(['slots'=>[]]);
+        $holiday = (new HolidayModel())->where('date', $date)->first();
+        if ($holiday) return $this->response->setJSON(['slots'=>[], 'reason' => 'Holiday: '.$holiday['reason']]);
+        return $this->response->setJSON(['slots' => (new WorkingHourModel())->slotsForDate($date)]);
+    }
+
+    public function checkCoupon()
+    {
+        $code = (string) $this->request->getPost('code');
+        $svc  = (array)  $this->request->getPost('service_ids');
+        $subtotal = (float) $this->request->getPost('subtotal');
+        $r = (new CouponModel())->apply($code, $subtotal, array_map('intval',$svc));
+        return $this->response->setJSON($r);
     }
 
     public function submit()
@@ -26,39 +54,76 @@ class Appointment extends BaseController
             'name' => 'required',
             'email' => 'required|valid_email',
             'phone' => 'required',
-            'service_id' => 'required|integer',
+            'service_ids' => 'required',
             'appointment_date' => 'required',
             'appointment_time' => 'required',
         ];
         if (! $this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
+        // Validate services
+        $serviceIds = array_map('intval', (array) $this->request->getPost('service_ids'));
+        $serviceIds = array_values(array_unique(array_filter($serviceIds)));
+        if (empty($serviceIds)) {
+            return redirect()->back()->withInput()->with('error', 'Please select at least one therapy.');
+        }
         $sm = new ServiceModel();
-        $service = $sm->find((int) $this->request->getPost('service_id'));
+        $services = $sm->whereIn('id', $serviceIds)->findAll();
+        $subtotal = array_sum(array_map(fn($s) => (float)$s['price'], $services));
+
+        // Coupon
+        $couponCode = strtoupper(trim((string) $this->request->getPost('coupon_code')));
+        $discount = 0.0;
+        if ($couponCode !== '') {
+            $r = (new CouponModel())->apply($couponCode, $subtotal, $serviceIds);
+            if ($r['ok']) $discount = (float) $r['discount'];
+            else $couponCode = '';
+        }
+        $taxPercent = (float) setting('booking.tax_percent','0');
+        $taxable = max(0, $subtotal - $discount);
+        $tax = round($taxable * $taxPercent / 100, 2);
+        $total = round($taxable + $tax, 2);
+
+        // Enforce online-payment-only policy — no COD
+        $requirePayment = (bool) (int) setting('booking.require_payment','1');
+
         $data = [
             'user_id' => session()->get('user_id'),
-            'service_id' => $service['id'] ?? null,
-            'doctor_id' => (int) $this->request->getPost('doctor_id') ?: null,
-            'name' => $this->request->getPost('name'),
+            'service_id' => $serviceIds[0] ?? null,     // legacy single-service link
+            'doctor_id'  => (int) $this->request->getPost('doctor_id') ?: null,
+            'name'  => $this->request->getPost('name'),
             'email' => $this->request->getPost('email'),
             'phone' => $this->request->getPost('phone'),
             'appointment_date' => $this->request->getPost('appointment_date'),
             'appointment_time' => $this->request->getPost('appointment_time'),
             'notes' => $this->request->getPost('notes'),
-            'amount' => (float) ($service['price'] ?? 0),
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'coupon_code' => $couponCode ?: null,
+            'amount' => $total,
             'status' => 'pending',
-            'payment_status' => 'unpaid',
+            'payment_status' => $requirePayment ? 'unpaid' : 'pay_on_arrival',
         ];
         $am = new AppointmentModel();
         $id = $am->insert($data);
 
-        // Fire admin email (best-effort)
+        // Junction rows
+        $asm = new AppointmentServiceModel();
+        foreach ($services as $s) $asm->insert(['appointment_id'=>$id, 'service_id'=>$s['id'], 'price'=>$s['price']]);
+
+        // If coupon applied — increment usage
+        if ($couponCode) {
+            $db = \Config\Database::connect();
+            $db->query('UPDATE coupons SET uses_count = uses_count + 1 WHERE code = ?', [$couponCode]);
+        }
+
+        // Send admin email (best-effort)
         try {
             $email = Services::email();
             $email->setFrom(env('email.fromEmail','noreply@example.com'), env('email.fromName','Aarogyam'));
             $email->setTo(env('email.adminEmail','admin@example.com'));
             $email->setSubject('New appointment booking #'.$id);
-            $email->setMessage(view('emails/appointment_admin', array_merge($data, ['id'=>$id, 'service'=>$service])));
+            $email->setMessage(view('emails/appointment_admin', array_merge($data, ['id'=>$id, 'services'=>$services, 'tax'=>$tax])));
             $email->send();
         } catch (\Throwable $e) { log_message('error', $e->getMessage()); }
 
@@ -72,12 +137,18 @@ class Appointment extends BaseController
         if (! $appt || $appt['user_id'] != session()->get('user_id')) {
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         }
-        $service = (new ServiceModel())->find($appt['service_id']);
+        $db = \Config\Database::connect();
+        $services = $db->table('appointment_services aps')
+            ->select('aps.*, s.title_en, s.title_hi, s.slug')
+            ->join('services s','s.id = aps.service_id','left')
+            ->where('aps.appointment_id',$id)->get()->getResultArray();
         return view('appointment/success', [
-            'title' => 'Booking Confirmed',
+            'seo_title' => 'Booking Confirmed #'.$id,
             'appointment' => $appt,
-            'service' => $service,
+            'services' => $services,
             'razorpay_key' => env('razorpay.keyId'),
+            'require_payment' => (bool)(int) setting('booking.require_payment','1'),
+            'terms' => setting_lang('booking.terms'),
         ]);
     }
 

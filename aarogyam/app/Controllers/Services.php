@@ -10,10 +10,12 @@ class Services extends BaseController
         $category = $this->request->getGet('cat');
         $q = (new ServiceModel())->where('is_active',1);
         if ($category) $q->where('category', $category);
+        $services = $q->orderBy('id')->findAll();
+
         return view('services/index', [
-            'title' => lang('App.section.services'),
-            'services' => $q->orderBy('id')->findAll(),
-            'category' => $category,
+            'seo_title' => lang('App.section.services').' · '.setting('site.name'),
+            'seo_desc'  => 'Explore Panchkarma and Naturopathy therapies at Kesav Aarogyam: Shirodhara, Nasyam, Basti, Raktamokshana, Mud Bath and more.',
+            'services' => $services, 'category' => $category,
         ]);
     }
 
@@ -23,8 +25,24 @@ class Services extends BaseController
         if (! $service) throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         $related = (new ServiceModel())->where('category', $service['category'])
             ->where('id !=', $service['id'])->where('is_active',1)->findAll(4);
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'MedicalTherapy',
+            'name' => tr_field($service,'title'),
+            'description' => strip_tags(tr_field($service,'short')),
+            'medicineSystem' => 'Ayurvedic',
+            'provider' => ['@type'=>'MedicalOrganization','name'=>setting('site.name')],
+            'offers' => [
+                '@type'=>'Offer','price'=>(float)$service['price'],
+                'priceCurrency'=>setting('site.currency','INR'),
+            ],
+        ];
+
         return view('services/show', [
-            'title' => tr_field($service,'title'),
+            'seo_title' => tr_field($service,'title').' · '.setting('site.name'),
+            'seo_desc'  => strip_tags(tr_field($service,'short')),
+            'seo_schema'=> $schema,
             'service' => $service, 'related' => $related,
         ]);
     }
